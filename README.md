@@ -10,11 +10,16 @@ an inverter setting.
 This is a separate implementation that uses the same `solark` domain, config entry and unique ids. The
 nine original sensors keep their entity ids and history.
 
-1. In the Marketplace (HACS), remove the old SolArk Cloud download. Keep the integration entry.
-2. Add this repository as a custom integration repository and download it.
-3. Restart Home Assistant.
+The Marketplace (HACS) won't replace one repository with another that has the same domain unless the
+config entry is deleted first. To keep the entry, replace the files from a terminal in Home Assistant:
 
-To go back, do the same with the old repository.
+```
+curl -fsSL https://raw.githubusercontent.com/RICKxxROLLING/ha-solark-cloud/main/install.sh | sh
+```
+
+Then restart Home Assistant. Run the same command to update. The previous version is kept in
+`/config/solark-old-backup`; to go back, copy it over `/config/custom_components/solark` and restart.
+Don't update the old repository in the Marketplace, because that puts its files back.
 
 ## Good to know
 
