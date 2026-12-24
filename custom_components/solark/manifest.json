@@ -1,0 +1,14 @@
+{
+  "domain": "solark",
+  "name": "Sol-Ark Cloud",
+  "codeowners": ["@RICKxxROLLING"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/RICKxxROLLING/ha-solark-cloud",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/RICKxxROLLING/ha-solark-cloud/issues",
+  "loggers": ["custom_components.solark"],
+  "requirements": [],
+  "version": "6.0.0"
+}

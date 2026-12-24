@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sol-Ark Cloud",
+        "description": "Sign in with your MySolArk account. The plant ID is the number in the address of your plant's page.",
+        "data": {
+          "username": "Email",
+          "password": "Password",
+          "plant_id": "Plant ID",
+          "auto_discover_api": "Look up the API address from the portal",
+          "base_url": "Portal address",
+          "api_url": "API address (used when the lookup is off or fails)",
+          "scan_interval": "Seconds between updates"
+        }
+      }
+    },
+    "error": {
+      "auth_failed": "MySolArk refused the email or password.",
+      "cannot_connect": "Could not read this plant from MySolArk.",
+      "no_inverter": "This plant has no inverter."
+    },
+    "abort": {
+      "already_configured": "This plant is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sol-Ark Cloud",
+        "data": {
+          "auto_discover_api": "Look up the API address from the portal",
+          "base_url": "Portal address",
+          "api_url": "API address (used when the lookup is off or fails)",
+          "scan_interval": "Seconds between updates"
+        }
+      }
+    }
+  }
+}
