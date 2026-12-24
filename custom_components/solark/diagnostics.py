@@ -14,7 +14,7 @@ from .coordinator import SolArkConfigEntry
 PRIVATE = {
     CONF_PASSWORD, CONF_PLANT_ID, CONF_USERNAME,
     "address", "alias", "email", "gatewayVO", "gsn", "id", "installer", "lat",
-    "lon", "master", "name", "phone", "plant", "serial", "sn", "stationId",
+    "lon", "master", "name", "phone", "plant", "plantId", "serial", "sn", "stationId",
     "thumbUrl", "user", "userId",
 }
 
@@ -45,6 +45,8 @@ def _mask(value: Any, secrets: list[str | None]) -> Any:
         return {key: _mask(item, secrets) for key, item in value.items()}
     if isinstance(value, list):
         return [_mask(item, secrets) for item in value]
+    if isinstance(value, int) and str(value) in secrets:
+        return "**REDACTED**"
     if isinstance(value, str):
         for secret in filter(None, secrets):
             value = value.replace(secret, "**REDACTED**")

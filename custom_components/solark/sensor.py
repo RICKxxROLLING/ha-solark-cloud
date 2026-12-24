@@ -80,12 +80,13 @@ def _energy(key: str, name: str, value: Callable[[Feeds], Any], **kw: Any):
     )
 
 
-def _phases(feed: str, key: str, name: str):
+def _phases(feed: str, key: str, name: str, current: Callable[[int], Callable] | None = None):
     """Voltage, current and power of each leg."""
     for i in range(3):
         leg = f"L{i + 1}"
         yield _volts(f"{key}_voltage_l{i + 1}", f"{name} Voltage {leg}", v.num(feed, "vip", i, "volt"))
-        yield _amps(f"{key}_current_l{i + 1}", f"{name} Current {leg}", v.num(feed, "vip", i, "current"))
+        yield _amps(f"{key}_current_l{i + 1}", f"{name} Current {leg}",
+                    current(i) if current else v.num(feed, "vip", i, "current"))
         yield _power(f"{key}_power_l{i + 1}", f"{name} Power {leg}", v.num(feed, "vip", i, "power"))
 
 
@@ -126,6 +127,8 @@ SENSORS: tuple[SolArkSensorDescription, ...] = (
     _soc("battery_soc", "Battery SOC", v.num("flow", "soc"), always=True),
     _energy("energy_today", "Energy Today", v.energy("etoday"), always=True),
     _energy("energy_total", "Energy Total", v.energy("etotal"), always=True),
+    _energy("energy_month", "Energy This Month", v.num("plant", "emonth")),
+    _energy("energy_year", "Energy This Year", v.num("plant", "eyear")),
     # Power flow
     _power("generator_power", "Generator Power", v.num("flow", "genPower")),
     _power("smart_load_power", "Smart Load Power", v.num("flow", "smartLoadPower")),
@@ -136,6 +139,11 @@ SENSORS: tuple[SolArkSensorDescription, ...] = (
     *_phases("grid", "grid", "Grid"),
     _hertz("grid_frequency", "Grid Frequency", v.num("grid", "fac")),
     _power("grid_terminal_power", "Grid Terminal Power", v.num("grid", "pac")),
+    _sensor(
+        "grid_reactive_power", "Grid Reactive Power", v.num("grid", "qac"),
+        device_class=DC.REACTIVE_POWER, native_unit_of_measurement="var",
+        state_class=SC.MEASUREMENT, suggested_display_precision=0,
+    ),
     _sensor(
         "grid_power_factor", "Grid Power Factor", v.num("grid", "pf"),
         device_class=DC.POWER_FACTOR, state_class=SC.MEASUREMENT, suggested_display_precision=2,
@@ -150,11 +158,11 @@ SENSORS: tuple[SolArkSensorDescription, ...] = (
     _sensor("grid_status_code", "Grid Status Code", v.num("grid", "status"),
             suggested_display_precision=0, **_SETTING),
     # Load
-    *_phases("load", "load", "Load"),
+    *_phases("load", "load", "Load", v.load_current),
     _hertz("load_frequency", "Load Frequency", v.num("load", "loadFac")),
     _power("ups_power_l1", "UPS Power L1", v.num("load", "upsPowerL1")),
     _power("ups_power_l2", "UPS Power L2", v.num("load", "upsPowerL2")),
-    _power("ups_power", "UPS Power", v.num("load", "upsPowerTotal")),
+    _power("ups_power", "UPS Power", v.ups_power),
     _energy("load_today", "Load Today", v.num("load", "dailyUsed")),
     _energy("load_total", "Load Total", v.num("load", "totalUsed")),
     # Inverter output
@@ -179,12 +187,16 @@ SENSORS: tuple[SolArkSensorDescription, ...] = (
     _energy("battery_charge_total", "Battery Charge Total", v.num("battery", "etotalChg")),
     _energy("battery_discharge_today", "Battery Discharge Today", v.num("battery", "etodayDischg")),
     _energy("battery_discharge_total", "Battery Discharge Total", v.num("battery", "etotalDischg")),
+    _energy("battery_charge_month", "Battery Charge This Month", v.num("battery", "emonthChg")),
+    _energy("battery_charge_year", "Battery Charge This Year", v.num("battery", "eyearChg")),
+    _energy("battery_discharge_month", "Battery Discharge This Month", v.num("battery", "emonthDischg")),
+    _energy("battery_discharge_year", "Battery Discharge This Year", v.num("battery", "eyearDischg")),
     _soc("bms_soc", "BMS SOC", v.num("battery", "bmsSoc")),
     _volts("bms_voltage", "BMS Voltage", v.num("battery", "bmsVolt")),
-    _amps("bms_current", "BMS Current", v.num("battery", "bmsCurrent")),
+    _amps("bms_current", "BMS Current", v.bms_current),
     _temp("bms_temperature", "BMS Temperature", v.num("battery", "bmsTemp")),
     _volts("bms_charge_voltage", "BMS Charge Voltage", v.num("battery", "chargeVolt"), **_LIMIT),
-    _volts("bms_discharge_voltage", "BMS Discharge Voltage", v.num("battery", "dischargeVolt"), **_LIMIT),
+    _volts("bms_discharge_voltage", "BMS Discharge Voltage", v.nonzero(v.num("battery", "dischargeVolt")), **_LIMIT),
     _amps("bms_charge_limit", "BMS Charge Current Limit", v.num("battery", "chargeCurrentLimit"), **_LIMIT),
     _amps("bms_discharge_limit", "BMS Discharge Current Limit", v.num("battery", "dischargeCurrentLimit"), **_LIMIT),
     _volts("battery2_voltage", "Battery 2 Voltage", v.with_second_battery(v.num("battery", "batteryVolt2"))),
@@ -195,6 +207,7 @@ SENSORS: tuple[SolArkSensorDescription, ...] = (
     # Inverter health
     _temp("dc_temperature", "DC Temperature", v.temperature("dc", 0)),
     _temp("igbt_temperature", "AC Temperature", v.temperature("igbt", 1)),
+    _sensor("run_status", "Run Status", v.text("details", "runStatus")),
     _sensor("last_report", "Last Cloud Report", v.moment("inverter", "updateAt"),
             device_class=DC.TIMESTAMP, **_SETTING),
     _sensor("main_firmware", "Main Firmware", v.text("inverter", "version", "masterVer"), **_SETTING),
@@ -206,6 +219,17 @@ SENSORS: tuple[SolArkSensorDescription, ...] = (
     _power("peak_shaving_power", "Grid Peak Shaving Power", v.num("settings", "gridPeakPower"), **_LIMIT),
     _amps("max_charge_current", "Battery Max Charge Current", v.num("settings", "batteryMaxCurrentCharge"), **_LIMIT),
     _amps("max_discharge_current", "Battery Max Discharge Current", v.num("settings", "batteryMaxCurrentDischarge"), **_LIMIT),
+    _amps("grid_charge_current", "Grid Charge Current Limit", v.num("settings", "sdBatteryCurrent"), **_LIMIT),
+    _amps("generator_charge_current", "Generator Charge Current Limit",
+          v.num("settings", "generatorBatteryCurrent"), **_LIMIT),
+    _power("max_sell_power", "Max Sell Power", v.num("settings", "solarMaxSellPower"), **_LIMIT),
+    _volts("absorb_voltage", "Battery Absorb Voltage", v.num("settings", "absorptionVolt"), **_LIMIT),
+    _volts("float_voltage", "Battery Float Voltage", v.num("settings", "floatVolt"), **_LIMIT),
+    _volts("equalize_voltage", "Battery Equalize Voltage", v.num("settings", "equVoltCharge"), **_LIMIT),
+    _sensor("grid_charge_start_soc", "Grid Charge Start Level", v.num("settings", "sdStartCap"),
+            native_unit_of_measurement=PERCENTAGE, suggested_display_precision=0, **_SETTING),
+    _sensor("generator_start_soc", "Generator Start Level", v.num("settings", "generatorStartCap"),
+            native_unit_of_measurement=PERCENTAGE, suggested_display_precision=0, **_SETTING),
     _sensor("battery_shutdown_soc", "Battery Shutdown Level", v.num("settings", "batteryShutdownCap"),
             native_unit_of_measurement=PERCENTAGE, suggested_display_precision=0, **_SETTING),
     _sensor("battery_low_soc", "Battery Low Level", v.num("settings", "batteryLowCap"),

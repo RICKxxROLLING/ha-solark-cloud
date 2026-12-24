@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/RICKxxROLLING/ha-solark-cloud/issues",
   "loggers": ["custom_components.solark"],
   "requirements": [],
-  "version": "6.0.0"
+  "version": "6.0.1"
 }

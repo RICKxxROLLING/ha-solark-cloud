@@ -108,7 +108,7 @@ def _grid_direction(feeds: Feeds) -> tuple[float, float] | None:
         return abs(power), 0.0
     if pick(feeds, "flow", "toGrid"):
         return 0.0, abs(power)
-    return max(power, 0.0), max(-power, 0.0)
+    return (power, 0.0) if power >= 0 else (0.0, -power)
 
 
 def grid_import(feeds: Feeds) -> float | None:
@@ -164,7 +164,9 @@ def temperature(name: str, index: int) -> Callable[[Feeds], float | None]:
             infos[index] if len(infos) == 2 else None,
         )
         records = series.get("records") if series else None
-        return number(records[-1].get("value")) if records else None
+        value = number(records[-1].get("value")) if records else None
+        # An inverter without this probe reports about -50 degrees.
+        return None if value is None or value <= -50 else value
 
     return read
 
@@ -180,6 +182,38 @@ def moment(*path: str | int) -> Callable[[Feeds], datetime | None]:
         return parsed
 
     return read
+
+
+def nonzero(read: Callable[[Feeds], float | None]) -> Callable[[Feeds], float | None]:
+    """Hide a reading that is zero because the inverter doesn't supply it."""
+    return lambda feeds: read(feeds) or None
+
+
+def load_current(phase: int) -> Callable[[Feeds], float | None]:
+    """Return a leg's load current. Some inverters send zero whatever the load."""
+
+    def read(feeds: Feeds) -> float | None:
+        current = number(pick(feeds, "load", "vip", phase, "current"))
+        power = number(pick(feeds, "load", "vip", phase, "power"))
+        return None if not current and power else current
+
+    return read
+
+
+def ups_power(feeds: Feeds) -> float | None:
+    """Return the sum of the legs: the cloud's own total can be ten times too low."""
+    legs = [number(pick(feeds, "load", f"upsPowerL{n}")) for n in (1, 2, 3)]
+    known = [leg for leg in legs if leg is not None]
+    return sum(known) if known else None
+
+
+def bms_current(feeds: Feeds) -> float | None:
+    """Return the BMS current, signed like the inverter's: charging is negative."""
+    current = number(pick(feeds, "battery", "bmsCurrent"))
+    inverter = number(pick(feeds, "battery", "current"))
+    if current is None or not inverter:
+        return current
+    return abs(current) if inverter > 0 else -abs(current)
 
 
 def with_second_battery(

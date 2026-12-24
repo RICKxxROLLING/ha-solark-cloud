@@ -101,6 +101,18 @@ async def test_values(hass, cloud, entry):
         assert hass.states.get(missing) is None
 
 
+async def test_readings_the_inverter_does_not_supply(hass, cloud, entry):
+    """Placeholders are not shown, and the cloud's wrong UPS total is not used."""
+    cloud.answers["temperatures"]["infos"][0]["records"][-1]["value"] = "-50.5"
+    cloud.apply()
+    await setup(hass, entry)
+    for missing in ("dc_temperature", "load_current_l1", "bms_discharge_voltage"):
+        assert hass.states.get(f"sensor.solark_{missing}") is None
+    assert state(hass, "sensor.solark_ups_power") == "1000.0"
+    assert state(hass, "sensor.solark_bms_current") == "-120.0"
+    assert state(hass, "sensor.solark_grid_export_power") == "0.0"
+
+
 async def test_every_sensor_has_a_unique_key_and_name():
     for descriptions in (SENSORS, BINARY_SENSORS):
         assert len({d.key for d in descriptions}) == len(descriptions)
